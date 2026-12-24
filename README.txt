@@ -134,7 +134,29 @@ Cette étape consiste à enregistrer les embeddings, les textes des chunks et le
 
 **Dossier de stockage :** `data/chroma_db/`
 
-### 5.6 Retrieval
+
+### 5.6 Retrieval — Recherche sémantique Top-k
+
+Cette étape permet de rechercher les chunks les plus pertinents par rapport à une question utilisateur.
+
+**Technologies utilisées :**
+- Python
+- ChromaDB
+- Sentence Transformers
+
+**Paramètres :**
+- Modèle : paraphrase-multilingual-MiniLM-L12-v2
+- Nombre de résultats : Top-5
+- Mesure : distance cosinus.
+
+**Fonctionnalités implémentées :**
+- Transformation de la question en embedding.
+- Recherche dans la collection ChromaDB.
+- Récupération des cinq chunks les plus proches.
+- Affichage du texte, de la source, du numéro de page et de la distance.
+
+**Fichier associé :** `06_retrieval.py`
+
 ### 5.7 Context Augmentation
 ### 5.8 Answer Generation
 
