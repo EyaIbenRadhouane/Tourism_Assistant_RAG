@@ -157,7 +157,26 @@ Cette étape permet de rechercher les chunks les plus pertinents par rapport à 
 
 **Fichier associé :** `06_retrieval.py`
 
-### 5.7 Context Augmentation
+
+### 5.7 Context Augmentation — Construction du contexte
+
+Cette étape consiste à construire un contexte documentaire à partir des chunks récupérés par le module Retrieval.
+
+**Technologies utilisées :**
+- Python
+- ChromaDB
+- Sentence Transformers
+
+**Fonctionnalités implémentées :**
+- Récupération des passages pertinents.
+- Regroupement des textes dans un contexte unique.
+- Conservation des sources et des numéros de pages.
+- Construction d'un prompt contenant la question et le contexte.
+- Instructions pour limiter les réponses aux informations documentaires disponibles.
+- Préparation des références pour la génération des réponses.
+
+**Fichier associé :** `07_context_augmentation.py`
+
 ### 5.8 Answer Generation
 
 ## 6. Interface Streamlit
