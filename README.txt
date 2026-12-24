@@ -108,7 +108,32 @@ Cette étape transforme chaque chunk textuel en un vecteur numérique afin de pe
 
 **Fichier généré :** `data/processed/embeddings.npy`
 
-### 5.5 Indexing & Storage
+
+### 5.5 Indexing & Storage — Indexation et stockage vectoriel
+
+Cette étape consiste à enregistrer les embeddings, les textes des chunks et leurs métadonnées dans une base de données vectorielle.
+
+**Technologies utilisées :**
+- Python
+- ChromaDB
+- NumPy
+
+
+**Fonctionnalités implémentées :**
+- Chargement des chunks depuis `chunks.json`.
+- Chargement des embeddings depuis `embeddings.npy`.
+- Vérification de la correspondance entre chunks et embeddings.
+- Création d'une collection ChromaDB.
+- Association de chaque vecteur à son texte.
+- Conservation des métadonnées : identifiant, source et numéro de page.
+- Indexation par lots de 100 éléments.
+- Stockage persistant sur disque.
+- Utilisation de `upsert()` pour éviter les doublons lors d'une réindexation.
+
+**Fichier associé :** `05_indexing_storage.py`
+
+**Dossier de stockage :** `data/chroma_db/`
+
 ### 5.6 Retrieval
 ### 5.7 Context Augmentation
 ### 5.8 Answer Generation
