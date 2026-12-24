@@ -1,0 +1,19 @@
+
+# Environnement virtuel
+.venv/
+venv/
+
+# Python
+__pycache__/
+*.pyc
+
+# Variables sensibles
+.env
+.env.*
+
+# IDE
+.vscode/
+
+# Fichiers système
+.DS_Store
+Thumbs.db
