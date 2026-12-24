@@ -56,7 +56,32 @@ Cette étape permet d'extraire le contenu textuel des documents PDF et de prépa
 **Fichier généré :** `data/processed/documents.json`
 
 
-### 5.3 Chunking & Metadata
+
+
+### 5.3 Chunking & Metadata — Découpage et métadonnées
+
+Cette étape consiste à diviser le texte extrait des documents PDF en petits morceaux appelés chunks. Chaque chunk conserve les informations permettant de retrouver son document d'origine.
+
+**Technologies utilisées :**
+- Python
+- JSON
+- pathlib
+
+**Paramètres de découpage :**
+- Taille d'un chunk : 800 caractères.
+- Overlap : 150 caractères.
+
+**Fonctionnalités implémentées :**
+- Découpage du texte page par page.
+- Création d'un identifiant unique pour chaque chunk.
+- Conservation du nom du document source.
+- Conservation du numéro de page d'origine.
+- Enregistrement des chunks dans un fichier JSON.
+
+**Fichier associé :** `03_chunking_metadata.py`
+
+**Fichier généré :** `data/processed/chunks.json`
+
 ### 5.4 Embeddings
 ### 5.5 Indexing & Storage
 ### 5.6 Retrieval
