@@ -1,0 +1,8 @@
+
+pymupdf #Extraction des PDF
+sentence-transformers #Génération des embeddings
+numpy #Manipulation des vecteurs
+chromadb #Base vectorielle
+groq #	Génération des réponses IA
+python-dotenv #Protection de la clé API
+streamlit #	Interface utilisateur
