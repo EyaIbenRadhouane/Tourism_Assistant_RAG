@@ -82,7 +82,32 @@ Cette étape consiste à diviser le texte extrait des documents PDF en petits mo
 
 **Fichier généré :** `data/processed/chunks.json`
 
-### 5.4 Embeddings
+
+### 5.4 Embeddings — Représentation vectorielle
+
+Cette étape transforme chaque chunk textuel en un vecteur numérique afin de permettre la recherche sémantique dans le corpus documentaire.
+
+**Technologies utilisées :**
+- Python
+- Sentence Transformers
+- NumPy
+
+**Modèle utilisé :**
+- paraphrase-multilingual-MiniLM-L12-v2
+- Dimension des vecteurs : 384
+- Prise en charge du français et de l'anglais.
+
+**Fonctionnalités implémentées :**
+- Chargement des chunks depuis `chunks.json`.
+- Génération d'un embedding pour chaque chunk.
+- Traitement par lots (batch processing).
+- Normalisation des vecteurs.
+- Enregistrement des embeddings au format NumPy.
+
+**Fichier associé :** `04_embeddings.py`
+
+**Fichier généré :** `data/processed/embeddings.npy`
+
 ### 5.5 Indexing & Storage
 ### 5.6 Retrieval
 ### 5.7 Context Augmentation
