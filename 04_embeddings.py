@@ -7,7 +7,7 @@ from sentence_transformers import SentenceTransformer
 
 
 # ==========================================
-# 1. Configuration
+# 1. CONFIGURATION
 # ==========================================
 
 INPUT_FILE = Path("data/processed/chunks.json")
@@ -17,7 +17,7 @@ MODEL_NAME = "paraphrase-multilingual-MiniLM-L12-v2"
 
 
 # ==========================================
-# 2. Charger les chunks
+# 2. CHARGER LES CHUNKS
 # ==========================================
 
 def load_chunks():
@@ -33,35 +33,32 @@ def load_chunks():
 
 
 # ==========================================
-# 3. Générer les embeddings
+# 3. GENERER LES EMBEDDINGS
 # ==========================================
 
 def generate_embeddings(chunks):
 
     print("\nChargement du modèle :", MODEL_NAME)
 
-    # Charger le modèle multilingue
     model = SentenceTransformer(MODEL_NAME)
 
-    # Récupérer les textes des chunks
     texts = [chunk["text"] for chunk in chunks]
 
     print("\nGénération des embeddings...")
 
-    # Transformer les textes en vecteurs numériques
     embeddings = model.encode(
         texts,
-        batch_size=32, #le modèle traite les textes par groupes de 32
+        batch_size=32,
         show_progress_bar=True,
         convert_to_numpy=True,
-        normalize_embeddings=True #normalise les vecteurs pour faciliter les comparaisons de similarité
+        normalize_embeddings=True
     )
 
     return embeddings
 
 
 # ==========================================
-# 4. Enregistrer les embeddings
+# 4. ENREGISTRER LES EMBEDDINGS
 # ==========================================
 
 def save_embeddings(embeddings):
@@ -74,7 +71,7 @@ def save_embeddings(embeddings):
 
 
 # ==========================================
-# 5. Programme principal
+# 5. PROGRAMME PRINCIPAL
 # ==========================================
 
 if __name__ == "__main__":
@@ -94,12 +91,24 @@ if __name__ == "__main__":
         save_embeddings(embeddings)
 
         print("\nDimensions des embeddings :", embeddings.shape)
+
+        print("Nombre de vecteurs :", embeddings.shape[0])
         print("Dimensions d'un vecteur :", embeddings.shape[1])
+
+        # Vérifier la correspondance chunks / embeddings
+        if embeddings.shape[0] == len(chunks):
+
+            print("\nSUCCES : chaque chunk possède un embedding.")
+
+        else:
+
+            print("\nERREUR : le nombre de chunks et d'embeddings ne correspond pas.")
 
         print("\nExemple des 10 premières valeurs :")
         print(embeddings[0][:10])
 
     else:
+
         print("\nAucun chunk disponible.")
 
     print("\n===================================")
