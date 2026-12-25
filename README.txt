@@ -33,7 +33,19 @@ Le corpus documentaire porte sur le tourisme en Tunisie. Il est constitué de qu
 
 Les documents sont stockés dans le dossier `data/raw/`.
 
-Le système conserve les informations relatives à chaque document, notamment son nom et le numéro de page d'origine, afin de faciliter la traçabilité des réponses générées.
+Après extraction et analyse, une sélection de **25 pages pertinentes** a été effectuée afin de respecter le périmètre du corpus demandé et de conserver les informations les plus utiles pour le sujet.
+
+Répartition des pages sélectionnées :
+
+| Document | Pages sélectionnées |
+|---|---:|
+| Banque mondiale | 16 |
+| GIZ | 2 |
+| Banque Centrale de Tunisie | 2 |
+| ONTT | 5 |
+| **Total** | **25** |
+
+Les numéros de pages originaux sont conservés dans les métadonnées afin de garantir la traçabilité des réponses générées.
 
 ## 4. Architecture du système RAG
 
@@ -42,9 +54,10 @@ Le système suit une architecture RAG composée de deux grandes phases :
 **Phase 1 — Indexation documentaire :**
 1. Loading
 2. Parsing & Preprocessing
-3. Chunking & Metadata
-4. Embeddings
-5. Indexing & Storage
+3. Corpus Selection
+4. Chunking & Metadata
+5. Embeddings
+6. Indexing & Storage
 
 **Phase 2 — Recherche et génération :**
 1. Retrieval
@@ -93,9 +106,31 @@ Cette étape permet d'extraire le contenu textuel des documents PDF et de prépa
 
 **Fichier généré :** `data/processed/documents.json`
 
-### 5.3 Chunking & Metadata — Découpage et métadonnées
+### 5.3 Corpus Selection — Sélection du corpus
 
-Cette étape consiste à diviser le texte extrait des documents PDF en petits morceaux appelés *chunks*. Chaque chunk conserve les informations permettant de retrouver son document d'origine.
+Cette étape permet d'identifier et de sélectionner les pages les plus pertinentes pour le thème du tourisme en Tunisie.
+
+**Technologies utilisées :**
+- Python
+- JSON
+- Expressions régulières
+
+**Fonctionnalités implémentées :**
+- Analyse des pages extraites.
+- Identification des pages candidates à partir de mots-clés liés au tourisme.
+- Attribution d'un score de pertinence.
+- Sélection de 25 pages issues des quatre documents.
+- Conservation des sources et des numéros de pages originaux.
+
+**Fichiers associés :**
+- `06_audit_corpus.py`
+- `07_selection_corpus.py`
+
+**Fichier généré :** `data/processed/selected_documents.json`
+
+### 5.4 Chunking & Metadata — Découpage et métadonnées
+
+Cette étape consiste à diviser le texte sélectionné en petits morceaux appelés *chunks*. Chaque chunk conserve les informations permettant de retrouver son document d'origine.
 
 **Technologies utilisées :**
 - Python
@@ -117,7 +152,9 @@ Cette étape consiste à diviser le texte extrait des documents PDF en petits mo
 
 **Fichier généré :** `data/processed/chunks.json`
 
-### 5.4 Embeddings — Représentation vectorielle
+**Résultat obtenu :** 125 chunks.
+
+### 5.5 Embeddings — Représentation vectorielle
 
 Cette étape transforme chaque chunk textuel en un vecteur numérique afin de permettre la recherche sémantique dans le corpus documentaire.
 
@@ -142,7 +179,9 @@ Cette étape transforme chaque chunk textuel en un vecteur numérique afin de pe
 
 **Fichier généré :** `data/processed/embeddings.npy`
 
-### 5.5 Indexing & Storage — Indexation et stockage vectoriel
+**Résultat obtenu :** 125 embeddings de dimension 384.
+
+### 5.6 Indexing & Storage — Indexation et stockage vectoriel
 
 Cette étape consiste à enregistrer les embeddings, les textes des chunks et leurs métadonnées dans une base de données vectorielle.
 
@@ -155,18 +194,20 @@ Cette étape consiste à enregistrer les embeddings, les textes des chunks et le
 - Chargement des chunks depuis `chunks.json`.
 - Chargement des embeddings depuis `embeddings.npy`.
 - Vérification de la correspondance entre les chunks et les embeddings.
-- Création d'une collection ChromaDB.
+- Création de la collection ChromaDB `tourism_tunisia`.
 - Association de chaque vecteur à son texte.
 - Conservation des métadonnées : identifiant, source et numéro de page.
 - Indexation par lots de 100 éléments.
 - Stockage persistant sur disque.
-- Utilisation de `upsert()` pour éviter les doublons lors d'une réindexation.
+- Suppression et recréation de la collection lors d'une réindexation complète afin d'éviter de conserver d'anciens éléments.
 
 **Fichier associé :** `05_indexing_storage.py`
 
 **Dossier de stockage :** `data/chroma_db/`
 
-### 5.6 Retrieval — Recherche sémantique Top-k
+**Résultat obtenu :** 125 éléments indexés dans ChromaDB.
+
+### 5.7 Retrieval — Recherche sémantique Top-k
 
 Cette étape permet de rechercher les chunks les plus pertinents par rapport à une question utilisateur.
 
@@ -178,7 +219,7 @@ Cette étape permet de rechercher les chunks les plus pertinents par rapport à 
 **Paramètres :**
 - Modèle : `paraphrase-multilingual-MiniLM-L12-v2`
 - Nombre de résultats : Top-5.
-- Mesure de similarité : distance cosinus.
+- Mesure de distance : distance cosinus.
 
 **Fonctionnalités implémentées :**
 - Transformation de la question en embedding.
@@ -188,7 +229,7 @@ Cette étape permet de rechercher les chunks les plus pertinents par rapport à 
 
 **Fichier associé :** `retrieval.py`
 
-### 5.7 Context Augmentation — Construction du contexte
+### 5.8 Context Augmentation — Construction du contexte
 
 Cette étape consiste à construire un contexte documentaire à partir des chunks récupérés par le module Retrieval.
 
@@ -207,7 +248,7 @@ Cette étape consiste à construire un contexte documentaire à partir des chunk
 
 **Fichier associé :** `07_context_augmentation.py`
 
-### 5.8 Answer Generation — Génération des réponses
+### 5.9 Answer Generation — Génération des réponses
 
 Cette étape utilise un modèle de langage (LLM) via l'API Groq pour générer des réponses à partir du contexte documentaire construit par le pipeline RAG.
 
@@ -230,25 +271,45 @@ Cette étape utilise un modèle de langage (LLM) via l'API Groq pour générer d
 - Signalement des informations insuffisantes dans le corpus.
 - Limitation des réponses aux informations fournies dans le contexte documentaire.
 
-**Fichier associé :** `08_answer_generation.py`
+**Fichier associé :** `answer_generation.py`
 
-**Test effectué :**
+**Tests effectués :**
 
-Question : « Quelles sont les destinations touristiques en Tunisie ? »
+- Question : « Quelles sont les destinations touristiques en Tunisie ? »
 
-**Résultat :** génération réussie d'une réponse structurée en français, avec références au document de la Banque mondiale et aux numéros de pages correspondants.
+  Résultat : génération réussie d'une réponse structurée en français, avec références aux documents et aux numéros de pages correspondants.
+
+- Question : « Quel est le prix actuel d'un billet d'avion entre Tunis et Paris ? »
+
+  Résultat : le système signale que cette information n'est pas disponible dans le corpus, sans inventer de prix.
 
 ## 6. Interface Streamlit
 
-*Section à compléter après l'implémentation de l'interface.*
+L'application dispose d'une interface interactive développée avec Streamlit permettant aux utilisateurs de communiquer avec le système RAG.
 
-Les fonctionnalités prévues comprennent :
-- Interface interactive pour poser des questions.
-- Affichage des réponses générées.
-- Affichage des sources documentaires.
-- Visualisation des chunks récupérés pour le diagnostic du système.
-- Historique des conversations.
-- Gestion des questions dont les réponses ne sont pas disponibles dans le corpus.
+**Technologies utilisées :**
+- Python
+- Streamlit
+
+**Fonctionnalités implémentées :**
+- Interface de questions-réponses en langage naturel.
+- Affichage des questions et des réponses sous forme de conversation.
+- Historique des échanges pendant la session.
+- Affichage des sources documentaires et des pages utilisées.
+- Visualisation des cinq chunks récupérés pour chaque question.
+- Affichage des distances de recherche pour faciliter le diagnostic.
+- Gestion des questions sans résultats exploitables.
+- Signalement des informations absentes du corpus.
+- Possibilité d'effacer l'historique des conversations.
+- Mise en cache des ressources pour éviter de recharger inutilement les modèles et la base vectorielle.
+
+**Fichier associé :** `app.py`
+
+**Lancement de l'application :**
+
+```bash
+streamlit run app.py
+```
 
 ## 7. Installation
 
@@ -257,6 +318,7 @@ Les fonctionnalités prévues comprennent :
 - Python 3.10 ou version compatible avec les dépendances du projet.
 - pip.
 - Git.
+- Une clé API Groq.
 
 ### 7.2 Cloner le dépôt
 
@@ -293,17 +355,19 @@ Créer un fichier `.env` à la racine du projet :
 GROQ_API_KEY=votre_cle_api
 ```
 
-La clé API doit rester privée et ne doit jamais être publiée sur GitHub.
+La clé API doit rester privée et ne doit jamais être publiée sur GitHub. Le fichier `.env` doit être exclu du dépôt à l'aide du `.gitignore`.
 
 ## 8. Exécution du projet
 
 ### 8.1 Exécuter le pipeline documentaire
 
-Les scripts peuvent être exécutés dans l'ordre suivant :
+Exécuter les scripts dans l'ordre suivant :
 
 ```bash
 python 01_loading.py
 python 02_parsing_preprocessing.py
+python 06_audit_corpus.py
+python 07_selection_corpus.py
 python 03_chunking_metadata.py
 python 04_embeddings.py
 python 05_indexing_storage.py
@@ -324,16 +388,18 @@ python 07_context_augmentation.py
 ### 8.4 Tester la génération des réponses
 
 ```bash
-python 08_answer_generation.py
+python answer_generation.py
 ```
 
 ### 8.5 Lancer l'interface Streamlit
 
-*Cette commande sera ajoutée après la création du fichier de l'interface.*
-
 ```bash
 streamlit run app.py
 ```
+
+L'application sera accessible depuis le navigateur à l'adresse :
+
+`http://localhost:8501`
 
 ## 9. Technologies utilisées
 
@@ -351,7 +417,7 @@ streamlit run app.py
 | Génération LLM | Groq API |
 | Modèle de génération | openai/gpt-oss-120b |
 | Variables d'environnement | python-dotenv |
-| Interface prévue | Streamlit |
+| Interface utilisateur | Streamlit |
 | Gestion de versions | Git, GitHub |
 
 ## 10. Auteur
