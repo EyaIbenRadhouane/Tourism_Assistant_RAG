@@ -40,9 +40,7 @@ st.write(
 def load_resources():
 
     model = load_model()
-
     collection = connect_chroma()
-
     client = initialize_groq()
 
     return model, collection, client
@@ -53,7 +51,6 @@ def load_resources():
 # ==========================================
 
 if "messages" not in st.session_state:
-
     st.session_state.messages = []
 
 
@@ -64,7 +61,6 @@ if "messages" not in st.session_state:
 for message in st.session_state.messages:
 
     with st.chat_message(message["role"]):
-
         st.markdown(message["content"])
 
 
@@ -83,17 +79,14 @@ question = st.chat_input(
 
 if question:
 
-    # Afficher la question
     st.session_state.messages.append({
         "role": "user",
         "content": question
     })
 
     with st.chat_message("user"):
-
         st.markdown(question)
 
-    # Générer la réponse
     with st.chat_message("assistant"):
 
         try:
@@ -102,10 +95,8 @@ if question:
                 "Recherche des informations et génération de la réponse..."
             ):
 
-                # Charger les ressources
                 model, collection, client = load_resources()
 
-                # Recherche sémantique
                 results = search_documents(
                     question,
                     model,
@@ -113,31 +104,27 @@ if question:
                 )
 
                 documents = results["documents"][0]
+                metadatas = results["metadatas"][0]
 
                 if not documents:
 
                     answer = (
-                        "Je n'ai trouvé aucun passage dans le "
-                        "corpus documentaire pour répondre "
-                        "à cette question."
+                        "Je n'ai trouvé aucun passage pertinent "
+                        "dans le corpus documentaire."
                     )
 
                 else:
 
-                    # Construire le contexte
                     context = build_context(results)
 
-                    # Générer la réponse
                     answer = generate_answer(
                         client,
                         question,
                         context
                     )
 
-            # Afficher la réponse
             st.markdown(answer)
 
-            # Enregistrer dans l'historique
             st.session_state.messages.append({
                 "role": "assistant",
                 "content": answer
@@ -148,8 +135,6 @@ if question:
             # ==================================
 
             if documents:
-
-                metadatas = results["metadatas"][0]
 
                 with st.expander("📚 Sources documentaires"):
 
@@ -171,14 +156,14 @@ if question:
                             displayed_sources.add(source_key)
 
                 # ==================================
-                # 8. Diagnostic des chunks récupérés
+                # 8. Diagnostic des chunks
                 # ==================================
 
                 with st.expander(
                     "🔎 Diagnostic : passages récupérés"
                 ):
 
-                    distances = results.get("distances", [[]])[0]
+                    distances = results["distances"][0]
 
                     for index, (document, metadata) in enumerate(
                         zip(documents, metadatas),
@@ -197,12 +182,10 @@ if question:
                             metadata["page"]
                         )
 
-                        if index <= len(distances):
-
-                            st.write(
-                                "**Distance :**",
-                                round(distances[index - 1], 4)
-                            )
+                        st.write(
+                            "**Distance :**",
+                            round(distances[index - 1], 4)
+                        )
 
                         st.write(document)
 
@@ -210,18 +193,9 @@ if question:
 
         except Exception as error:
 
-            answer = (
-                "Une erreur est survenue pendant le traitement "
-                "de votre question. Veuillez vérifier la "
-                "configuration du système."
+            st.error(
+                f"Une erreur technique est survenue : {error}"
             )
-
-            st.error(f"Erreur technique : {error}")
-
-            st.session_state.messages.append({
-                "role": "assistant",
-                "content": answer
-            })
 
 
 # ==========================================
@@ -245,12 +219,14 @@ with st.sidebar:
 
     st.divider()
 
-    st.write(
-        f"**Nombre d'échanges :** "
-        f"{len(st.session_state.messages) // 2}"
+    exchanges = sum(
+        1 for message in st.session_state.messages
+        if message["role"] == "user"
     )
 
-    if st.button("Effacer l'historique"):
+    st.write(f"**Nombre d'échanges :** {exchanges}")
+
+    if st.button("Effacer l'historique", use_container_width=True):
 
         st.session_state.messages = []
 
