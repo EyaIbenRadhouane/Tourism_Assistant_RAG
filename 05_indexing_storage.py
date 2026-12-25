@@ -7,7 +7,7 @@ from pathlib import Path
 
 
 # ==========================================
-# 1. Configuration
+# 1. CONFIGURATION
 # ==========================================
 
 CHUNKS_FILE = Path("data/processed/chunks.json")
@@ -19,7 +19,7 @@ COLLECTION_NAME = "tourism_tunisia"
 
 
 # ==========================================
-# 2. Charger les chunks
+# 2. CHARGER LES CHUNKS
 # ==========================================
 
 def load_chunks():
@@ -36,7 +36,7 @@ def load_chunks():
 
 
 # ==========================================
-# 3. Charger les embeddings
+# 3. CHARGER LES EMBEDDINGS
 # ==========================================
 
 def load_embeddings():
@@ -52,7 +52,7 @@ def load_embeddings():
 
 
 # ==========================================
-# 4. Initialiser ChromaDB
+# 4. INITIALISER CHROMADB
 # ==========================================
 
 def initialize_chroma():
@@ -63,16 +63,29 @@ def initialize_chroma():
         path=str(CHROMA_PATH)
     )
 
-    collection = client.get_or_create_collection(
+    # Supprimer uniquement l'ancienne collection du projet
+    try:
+        client.delete_collection(name=COLLECTION_NAME)
+        print("\nAncienne collection supprimée.")
+    except Exception:
+        print("\nAucune ancienne collection à supprimer.")
+
+    # Créer une nouvelle collection vide
+    collection = client.create_collection(
         name=COLLECTION_NAME,
-        metadata={"description": "Corpus touristique de la Tunisie"}
+        metadata={
+            "description": "Corpus touristique de la Tunisie",
+            "corpus_pages": 25
+        }
     )
+
+    print("Nouvelle collection créée :", COLLECTION_NAME)
 
     return collection
 
 
 # ==========================================
-# 5. Indexer les données
+# 5. INDEXER LES DONNEES
 # ==========================================
 
 def index_documents(collection, chunks, embeddings):
@@ -83,7 +96,9 @@ def index_documents(collection, chunks, embeddings):
             "au nombre d'embeddings."
         )
 
-    # Ajouter les données par lots
+    if len(chunks) == 0:
+        raise ValueError("Aucun chunk disponible.")
+
     batch_size = 100
 
     for start in range(0, len(chunks), batch_size):
@@ -106,12 +121,12 @@ def index_documents(collection, chunks, embeddings):
         metadatas = [
             {
                 "source": chunk["source"],
-                "page": chunk["page"],
-                "chunk_id": chunk["chunk_id"]
+                "page": int(chunk["page"]),
+                "chunk_id": int(chunk["chunk_id"])
             }
             for chunk in batch_chunks
         ]
-        #ous utilisons upsert() et non add() pour que si tu relances le programme avec les mêmes identifiants, ChromaDB mettra à jour les éléments existants au lieu de créer des doublons
+
         collection.upsert(
             ids=ids,
             documents=texts,
@@ -125,7 +140,7 @@ def index_documents(collection, chunks, embeddings):
 
 
 # ==========================================
-# 6. Programme principal
+# 6. PROGRAMME PRINCIPAL
 # ==========================================
 
 if __name__ == "__main__":
@@ -140,20 +155,42 @@ if __name__ == "__main__":
 
         embeddings = load_embeddings()
 
+        # Vérifier les dimensions
+        if embeddings.shape[1] != 384:
+            raise ValueError(
+                "Les embeddings doivent avoir 384 dimensions."
+            )
+
+        # Créer une nouvelle collection
         collection = initialize_chroma()
 
+        # Indexer les nouveaux chunks
         index_documents(
             collection,
             chunks,
             embeddings
         )
 
-        print("\nNombre d'éléments dans ChromaDB :",
-              collection.count())
+        # Vérification finale
+        total = collection.count()
 
-        print("\nBase de données créée dans :", CHROMA_PATH)
+        print("\n===================================")
+        print("       VERIFICATION FINALE")
+        print("===================================")
 
-        print("\nIndexation terminée avec succès.")
+        print("Nombre de chunks :", len(chunks))
+        print("Nombre d'embeddings :", len(embeddings))
+        print("Nombre d'éléments ChromaDB :", total)
+
+        if total == len(chunks):
+
+            print("\nSUCCES : les données sont correctement indexées.")
+
+        else:
+
+            print("\nERREUR : le nombre d'éléments est incorrect.")
+
+        print("\nBase de données :", CHROMA_PATH)
 
     except Exception as error:
 
