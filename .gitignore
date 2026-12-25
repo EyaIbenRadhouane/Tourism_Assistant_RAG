@@ -17,3 +17,5 @@ __pycache__/
 # Fichiers système
 .DS_Store
 Thumbs.db
+# Base de données vectorielle générée
+data/chroma_db/
