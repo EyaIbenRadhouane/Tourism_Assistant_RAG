@@ -3,10 +3,10 @@ import json
 from pathlib import Path
 
 # ==========================================
-# 1. Configuration
+# 1. CONFIGURATION
 # ==========================================
 
-INPUT_FILE = Path("data/processed/documents.json")
+INPUT_FILE = Path("data/processed/selected_documents.json")
 OUTPUT_FILE = Path("data/processed/chunks.json")
 
 CHUNK_SIZE = 800
@@ -14,7 +14,7 @@ CHUNK_OVERLAP = 150
 
 
 # ==========================================
-# 2. Fonction de découpage du texte
+# 2. FONCTION DE DECOUPAGE DU TEXTE
 # ==========================================
 
 def split_text(text):
@@ -25,33 +25,29 @@ def split_text(text):
 
     while start < len(text):
 
-        # Déterminer la fin du morceau
         end = start + CHUNK_SIZE
 
-        # Extraire le morceau de texte
         chunk = text[start:end].strip()
 
         if chunk:
             chunks.append(chunk)
 
-        # Arrêter si nous sommes à la fin du texte
         if end >= len(text):
             break
 
-        # Avancer en tenant compte du chevauchement
         start = end - CHUNK_OVERLAP
 
     return chunks
 
 
 # ==========================================
-# 3. Charger les documents extraits
+# 3. CHARGER LES DOCUMENTS SELECTIONNES
 # ==========================================
 
 def load_documents():
 
     if not INPUT_FILE.exists():
-        print("Erreur : documents.json introuvable.")
+        print("Erreur : selected_documents.json introuvable.")
         return []
 
     with open(INPUT_FILE, "r", encoding="utf-8") as file:
@@ -59,7 +55,7 @@ def load_documents():
 
 
 # ==========================================
-# 4. Créer les chunks et leurs métadonnées
+# 4. CREER LES CHUNKS ET METADONNEES
 # ==========================================
 
 def create_chunks(documents):
@@ -70,7 +66,6 @@ def create_chunks(documents):
 
         text = document["text"]
 
-        # Découper le texte de chaque page
         text_chunks = split_text(text)
 
         for chunk in text_chunks:
@@ -88,7 +83,7 @@ def create_chunks(documents):
 
 
 # ==========================================
-# 5. Enregistrer les chunks
+# 5. ENREGISTRER LES CHUNKS
 # ==========================================
 
 def save_chunks(chunks):
@@ -108,7 +103,7 @@ def save_chunks(chunks):
 
 
 # ==========================================
-# 6. Programme principal
+# 6. PROGRAMME PRINCIPAL
 # ==========================================
 
 if __name__ == "__main__":
@@ -125,18 +120,31 @@ if __name__ == "__main__":
 
         save_chunks(chunks)
 
-        print("\nNombre de pages traitées :", len(documents))
+        print("\nNombre de pages traitees :", len(documents))
         print("Nombre total de chunks :", len(chunks))
 
+        print("\nNombre de chunks par document :")
+
+        for source in sorted(set(doc["source"] for doc in documents)):
+
+            count = sum(
+                1 for chunk in chunks
+                if chunk["source"] == source
+            )
+
+            print(f"{source} : {count} chunks")
+
         if chunks:
+
             print("\nExemple de chunk :")
             print("ID :", chunks[0]["chunk_id"])
             print("Source :", chunks[0]["source"])
-            print("Page :", chunks[0]["page"])
+            print("Page originale :", chunks[0]["page"])
             print("Texte :", chunks[0]["text"][:300])
 
     else:
-        print("\nAucun document à traiter.")
+
+        print("\nAucun document a traiter.")
 
     print("\n===================================")
     print("          FIN DU CHUNKING")
