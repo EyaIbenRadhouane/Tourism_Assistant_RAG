@@ -261,7 +261,7 @@ Les fonctionnalités prévues comprennent :
 ### 7.2 Cloner le dépôt
 
 ```bash
-git clone URL_DU_DEPOT
+git clone https://github.com/EyaIbenRadhouane/Tourism_Assistant_RAG.git
 cd Tourism_Assistant_RAG
 ```
 
