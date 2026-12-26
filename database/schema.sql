@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS regions (
 -- Table des destinations
 CREATE TABLE IF NOT EXISTS destinations (
     id_destination INTEGER PRIMARY KEY AUTOINCREMENT,
-    nom_destination TEXT NOT NULL,
+    nom_destination TEXT NOT NULL UNIQUE,
     type_tourisme TEXT NOT NULL,
     id_region INTEGER NOT NULL,
     FOREIGN KEY (id_region)
@@ -23,5 +23,6 @@ CREATE TABLE IF NOT EXISTS activites (
     nom_activite TEXT NOT NULL,
     id_destination INTEGER NOT NULL,
     FOREIGN KEY (id_destination)
-        REFERENCES destinations(id_destination)
+        REFERENCES destinations(id_destination),
+    UNIQUE(nom_activite, id_destination)
 );

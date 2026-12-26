@@ -76,6 +76,7 @@ Règles obligatoires :
 - N'invente aucune table ni colonne.
 - N'ajoute aucune explication.
 - Ne retourne pas de bloc Markdown.
+- Pour les comparaisons de texte, utilise COLLATE NOCASE afin de ne pas être sensible aux majuscules et minuscules.
 - Limite les résultats à 50 lignes lorsque cela est pertinent.
 
 Question utilisateur :

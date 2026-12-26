@@ -11,7 +11,7 @@ INSERT OR IGNORE INTO regions (nom_region) VALUES
 -- INSERTION DES DESTINATIONS
 -- ==========================================
 
-INSERT INTO destinations
+INSERT OR IGNORE INTO destinations
 (nom_destination, type_tourisme, id_region)
 VALUES
 ('Tunis', 'Culturel', (SELECT id_region FROM regions WHERE nom_region = 'Nord')),
@@ -28,8 +28,7 @@ VALUES
 -- ==========================================
 -- INSERTION DES ACTIVITES
 -- ==========================================
-
-INSERT INTO activites (nom_activite, id_destination)
+INSERT OR IGNORE INTO activites (nom_activite, id_destination)
 VALUES
 ('Visite de la Médina', (SELECT id_destination FROM destinations WHERE nom_destination = 'Tunis')),
 ('Visite du village', (SELECT id_destination FROM destinations WHERE nom_destination = 'Sidi Bou Said')),
