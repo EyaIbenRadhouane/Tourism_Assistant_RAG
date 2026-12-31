@@ -144,7 +144,7 @@ def execute_sql(sql: str):
         )
 
     print("Base SQLite utilisée :", DB_PATH)
-    database_uri = DB_PATH.as_uri()+ "?mode=ro"
+    database_uri = DB_PATH.resolve().as_uri() + "?mode=ro"
     connection = sqlite3.connect(
         database_uri,
         uri=True
