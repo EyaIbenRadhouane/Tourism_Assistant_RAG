@@ -1,39 +1,36 @@
 
-import unittest
 import json
+import unittest
 
 from types import SimpleNamespace
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
 
 import agent
 
 
 # ==========================================
-# 1. OUTILS POUR SIMULER LES REPONSES GROQ
+# 1. OUTILS DE SIMULATION
 # ==========================================
 
-def create_tool_call(name, question, call_id="call_123"):
+class FakeMessage:
 
-    return SimpleNamespace(
-        id=call_id,
-        function=SimpleNamespace(
-            name=name,
-            arguments=json.dumps(
-                {"question": question}
-            )
-        )
-    )
+    def __init__(self, content=None, tool_calls=None):
 
+        self.content = content
+        self.tool_calls = tool_calls or []
 
-def create_response(tool_calls=None, content=None):
+    def model_dump(self, exclude_none=True):
 
-    message = SimpleNamespace(
-        tool_calls=tool_calls,
-        content=content,
-        model_dump=lambda exclude_none=True: {
-            "role": "assistant",
-            "content": content,
-            "tool_calls": [
+        message = {
+            "role": "assistant"
+        }
+
+        if self.content is not None:
+            message["content"] = self.content
+
+        if self.tool_calls:
+
+            message["tool_calls"] = [
                 {
                     "id": call.id,
                     "type": "function",
@@ -42,14 +39,38 @@ def create_response(tool_calls=None, content=None):
                         "arguments": call.function.arguments
                     }
                 }
-                for call in (tool_calls or [])
+                for call in self.tool_calls
             ]
-        }
+
+        return message
+
+
+def create_tool_call(tool_name, question, call_id="call_1"):
+
+    return SimpleNamespace(
+        id=call_id,
+        function=SimpleNamespace(
+            name=tool_name,
+            arguments=json.dumps(
+                {"question": question},
+                ensure_ascii=False
+            )
+        )
+    )
+
+
+def create_response(content=None, tool_calls=None):
+
+    message = FakeMessage(
+        content=content,
+        tool_calls=tool_calls
     )
 
     return SimpleNamespace(
         choices=[
-            SimpleNamespace(message=message)
+            SimpleNamespace(
+                message=message
+            )
         ]
     )
 
@@ -62,45 +83,91 @@ class TestTourismAgent(unittest.TestCase):
 
     def setUp(self):
 
+        # Client Groq simulé
+
         self.mock_client = MagicMock()
+
+        # Remplacement de l'initialisation Groq
 
         self.initialize_patch = patch(
             "agent.initialize_agent",
             return_value=self.mock_client
         )
 
-        self.mock_initialize = self.initialize_patch.start()
+        self.initialize_patch.start()
 
-        self.addCleanup(self.initialize_patch.stop)
+        self.addCleanup(
+            self.initialize_patch.stop
+        )
+
+        # Simulation de l'exécution des outils
+
+        self.execute_patch = patch(
+            "agent.execute_tool",
+            return_value={
+                "status": "success",
+                "results": [
+                    {"name": "Résultat simulé"}
+                ]
+            }
+        )
+
+        self.mock_execute_tool = self.execute_patch.start()
+
+        self.addCleanup(
+            self.execute_patch.stop
+        )
+
+        # Simulation de la génération finale.
+        # Aucun nouvel appel Groq ne sera effectué ici.
+
+        self.final_answer_patch = patch(
+            "agent.generate_final_answer",
+            return_value="Réponse finale simulée."
+        )
+
+        self.mock_final_answer = (
+            self.final_answer_patch.start()
+        )
+
+        self.addCleanup(
+            self.final_answer_patch.stop
+        )
+
+    # --------------------------------------
+    # Préparation des réponses Groq simulées
+    # --------------------------------------
 
     def set_responses(self, responses):
 
-        self.mock_client.chat.completions.create.side_effect = responses
+        self.mock_client.chat.completions.create.side_effect = (
+            responses
+        )
 
-    # --------------------------------------
+    # ======================================
     # TEST 1 : SQL uniquement
-    # --------------------------------------
+    # ======================================
 
-    @patch("agent.execute_tool")
-    def test_sql_only(self, mock_execute):
+    def test_sql_only(self):
 
-        mock_execute.return_value = {
-            "results": [
-                {"nom_destination": "Tozeur"}
-            ]
-        }
+        responses = [
 
-        self.set_responses([
-            create_response([
-                create_tool_call(
-                    "sql_retrieval",
-                    "Destinations de la région Sud"
-                )
-            ]),
             create_response(
-                content="La région Sud contient notamment Tozeur."
+                tool_calls=[
+                    create_tool_call(
+                        "sql_retrieval",
+                        "Quelles sont les destinations de la région Sud ?"
+                    )
+                ]
+            ),
+
+            create_response(
+                content="Les résultats SQL sont suffisants."
             )
-        ])
+
+        ]
+
+        self.set_responses(responses)
 
         result = agent.ask_agent(
             "Quelles sont les destinations de la région Sud ?"
@@ -111,38 +178,51 @@ class TestTourismAgent(unittest.TestCase):
             ["sql_retrieval"]
         )
 
-        mock_execute.assert_called_once()
+        self.assertEqual(
+            len(result["tool_results"]),
+            1
+        )
 
-        print("\nTEST SQL : REUSSI")
-
-    # --------------------------------------
-    # TEST 2 : Document Retrieval uniquement
-    # --------------------------------------
-
-    @patch("agent.execute_tool")
-    def test_document_only(self, mock_execute):
-
-        mock_execute.return_value = {
-            "results": [
-                {
-                    "content": "Le tourisme durable...",
-                    "source": "document_01.pdf",
-                    "page": 10
-                }
-            ]
-        }
-
-        self.set_responses([
-            create_response([
-                create_tool_call(
-                    "document_retrieval",
-                    "Défis du tourisme tunisien"
+        self.mock_execute_tool.assert_called_once_with(
+            "sql_retrieval",
+            {
+                "question": (
+                    "Quelles sont les destinations de la région Sud ?"
                 )
-            ]),
+            }
+        )
+
+        self.assertEqual(
+            result["answer"],
+            "Réponse finale simulée."
+        )
+
+        print("\nTEST SQL ONLY : OK")
+
+    # ======================================
+    # TEST 2 : DOCUMENT uniquement
+    # ======================================
+
+    def test_document_only(self):
+
+        responses = [
+
             create_response(
-                content="Les documents évoquent le tourisme durable."
+                tool_calls=[
+                    create_tool_call(
+                        "document_retrieval",
+                        "Quels sont les défis du tourisme tunisien ?"
+                    )
+                ]
+            ),
+
+            create_response(
+                content="Les documents fournissent suffisamment d'informations."
             )
-        ])
+
+        ]
+
+        self.set_responses(responses)
 
         result = agent.ask_agent(
             "Quels sont les défis du tourisme tunisien mentionnés dans les documents ?"
@@ -153,38 +233,44 @@ class TestTourismAgent(unittest.TestCase):
             ["document_retrieval"]
         )
 
-        mock_execute.assert_called_once()
+        self.assertEqual(
+            len(result["tool_results"]),
+            1
+        )
 
-        print("\nTEST DOCUMENT : REUSSI")
+        self.mock_execute_tool.assert_called_once()
 
-    # --------------------------------------
-    # TEST 3 : Web Search uniquement
-    # --------------------------------------
+        self.assertEqual(
+            result["answer"],
+            "Réponse finale simulée."
+        )
 
-    @patch("agent.execute_tool")
-    def test_web_only(self, mock_execute):
+        print("\nTEST DOCUMENT ONLY : OK")
 
-        mock_execute.return_value = {
-            "results": [
-                {
-                    "title": "Actualités tourisme",
-                    "url": "https://example.com",
-                    "content": "Informations touristiques"
-                }
-            ]
-        }
+    # ======================================
+    # TEST 3 : WEB uniquement
+    # ======================================
 
-        self.set_responses([
-            create_response([
-                create_tool_call(
-                    "web_search",
-                    "Actualités récentes tourisme Tunisie"
-                )
-            ]),
+    def test_web_only(self):
+
+        responses = [
+
             create_response(
-                content="Voici les actualités trouvées."
+                tool_calls=[
+                    create_tool_call(
+                        "web_search",
+                        "Actualités récentes du tourisme tunisien"
+                    )
+                ]
+            ),
+
+            create_response(
+                content="Les résultats Web sont suffisants."
             )
-        ])
+
+        ]
+
+        self.set_responses(responses)
 
         result = agent.ask_agent(
             "Quelles sont les actualités récentes du tourisme tunisien ?"
@@ -195,53 +281,66 @@ class TestTourismAgent(unittest.TestCase):
             ["web_search"]
         )
 
-        mock_execute.assert_called_once()
+        self.assertEqual(
+            len(result["tool_results"]),
+            1
+        )
 
-        print("\nTEST WEB : REUSSI")
-
-    # --------------------------------------
-    # TEST 4 : SQL + Document Retrieval
-    # --------------------------------------
-
-    @patch("agent.execute_tool")
-    def test_sql_and_document(self, mock_execute):
-
-        mock_execute.side_effect = [
+        self.mock_execute_tool.assert_called_once_with(
+            "web_search",
             {
-                "results": [
-                    {"nom_destination": "Tozeur"}
-                ]
-            },
-            {
-                "results": [
-                    {
-                        "content": "Les oasis de Tozeur...",
-                        "source": "document_01.pdf",
-                        "page": 100
-                    }
-                ]
+                "question": "Actualités récentes du tourisme tunisien"
             }
+        )
+
+        self.assertEqual(
+            result["answer"],
+            "Réponse finale simulée."
+        )
+
+        print("\nTEST WEB ONLY : OK")
+
+    # ======================================
+    # TEST 4 : SQL + DOCUMENT
+    # ======================================
+
+    def test_sql_and_document(self):
+
+        responses = [
+
+            # Premier tour : SQL
+
+            create_response(
+                tool_calls=[
+                    create_tool_call(
+                        "sql_retrieval",
+                        "Quelles sont les destinations du Sud ?",
+                        "call_sql"
+                    )
+                ]
+            ),
+
+            # Deuxième tour : Document Retrieval
+
+            create_response(
+                tool_calls=[
+                    create_tool_call(
+                        "document_retrieval",
+                        "Quel est l'intérêt touristique des destinations du Sud ?",
+                        "call_document"
+                    )
+                ]
+            ),
+
+            # Troisième tour : fin de l'orchestration
+
+            create_response(
+                content="Les deux sources ont été analysées."
+            )
+
         ]
 
-        self.set_responses([
-            create_response([
-                create_tool_call(
-                    "sql_retrieval",
-                    "Destinations de la région Sud",
-                    "call_sql"
-                )
-            ]),
-            create_response([
-                create_tool_call(
-                    "document_retrieval",
-                    "Intérêt touristique de Tozeur",
-                    "call_document"
-                )
-            ]),
-            create_response(
-                content="Tozeur est une destination saharienne..."
-            )
-        ])
+        self.set_responses(responses)
 
         result = agent.ask_agent(
             "Quelles sont les destinations du Sud et que disent les documents sur leur intérêt touristique ?"
@@ -256,58 +355,92 @@ class TestTourismAgent(unittest.TestCase):
         )
 
         self.assertEqual(
-            mock_execute.call_count,
+            len(result["tool_results"]),
             2
         )
 
-        print("\nTEST MULTI-OUTILS : REUSSI")
+        self.assertEqual(
+            self.mock_execute_tool.call_count,
+            2
+        )
 
-    # --------------------------------------
-    # TEST 5 : Empêcher les appels répétés
-    # --------------------------------------
+        self.assertEqual(
+            result["answer"],
+            "Réponse finale simulée."
+        )
 
-    @patch("agent.execute_tool")
-    def test_no_repeated_tool(self, mock_execute):
+        print("\nTEST SQL + DOCUMENT : OK")
 
-        mock_execute.return_value = {
-            "results": []
-        }
+    # ======================================
+    # TEST 5 : INTERDICTION DE REPETER UN OUTIL
+    # ======================================
 
-        self.set_responses([
-            create_response([
-                create_tool_call(
-                    "sql_retrieval",
-                    "Destinations du Sud",
-                    "call_sql_1"
-                )
-            ]),
-            create_response([
-                create_tool_call(
-                    "sql_retrieval",
-                    "Destinations du Sud",
-                    "call_sql_2"
-                )
-            ]),
+    def test_no_repeated_tool(self):
+
+        responses = [
+
+            # Premier tour : SQL
+
             create_response(
-                content="Réponse finale générée."
+                tool_calls=[
+                    create_tool_call(
+                        "sql_retrieval",
+                        "Quelles sont les destinations du Sud ?",
+                        "call_sql_1"
+                    )
+                ]
+            ),
+
+            # Deuxième tour : le modèle demande SQL une deuxième fois
+
+            create_response(
+                tool_calls=[
+                    create_tool_call(
+                        "sql_retrieval",
+                        "Donne encore les destinations du Sud.",
+                        "call_sql_2"
+                    )
+                ]
+            ),
+
+            # Troisième tour : le modèle termine
+
+            create_response(
+                content="Je vais utiliser le résultat SQL précédent."
             )
-        ])
+
+        ]
+
+        self.set_responses(responses)
 
         result = agent.ask_agent(
             "Quelles sont les destinations du Sud ?"
         )
+
+        # SQL ne doit apparaître qu'une fois dans les outils exécutés.
 
         self.assertEqual(
             result["tools_used"],
             ["sql_retrieval"]
         )
 
+        # Un seul résultat d'outil doit être enregistré.
+
         self.assertEqual(
-            mock_execute.call_count,
+            len(result["tool_results"]),
             1
         )
 
-        print("\nTEST ANTI-REPETITION : REUSSI")
+        # L'exécution réelle de SQL ne doit avoir lieu qu'une fois.
+
+        self.mock_execute_tool.assert_called_once()
+
+        self.assertEqual(
+            result["answer"],
+            "Réponse finale simulée."
+        )
+
+        print("\nTEST NO REPEATED TOOL : OK")
 
 
 # ==========================================

@@ -1,57 +1,139 @@
 
 import streamlit as st
 
-from retrieval import (
-    load_model,
-    connect_chroma,
-    search_documents
-)
-
-from answer_generation import (
-    initialize_groq,
-    build_context,
-    generate_answer
-)
+from agent import ask_agent
 
 
 # ==========================================
-# 1. Configuration de Streamlit
+# 1. Configuration Streamlit
 # ==========================================
 
 st.set_page_config(
-    page_title="Tourism Assistant RAG",
+    page_title="Tourism AI Agent",
     page_icon="🌍",
     layout="wide"
 )
 
-st.title("🌍 Tourism Assistant RAG")
+st.title("🌍 Tourism AI Agent")
 
 st.write(
-    "Votre assistant intelligent pour découvrir "
-    "le tourisme en Tunisie à partir de documents."
+    "Votre assistant intelligent pour explorer le tourisme "
+    "en Tunisie grâce à SQL, aux documents et à la recherche Web."
 )
 
 
 # ==========================================
-# 2. Charger les ressources une seule fois
-# ==========================================
-
-@st.cache_resource
-def load_resources():
-
-    model = load_model()
-    collection = connect_chroma()
-    client = initialize_groq()
-
-    return model, collection, client
-
-
-# ==========================================
-# 3. Initialiser l'historique
+# 2. Initialisation de l'historique
 # ==========================================
 
 if "messages" not in st.session_state:
     st.session_state.messages = []
+
+
+# ==========================================
+# 3. Fonction d'affichage des outils
+# ==========================================
+
+TOOL_LABELS = {
+    "sql_retrieval": "🗄️ SQL Retrieval",
+    "document_retrieval": "📚 Document Retrieval",
+    "web_search": "🌐 Web Search"
+}
+
+
+def display_tool_results(tool_results):
+
+    if not tool_results:
+        return
+
+    with st.expander("🔎 Détails des recherches effectuées"):
+
+        for index, item in enumerate(tool_results, start=1):
+
+            tool_name = item.get("tool", "Outil inconnu")
+
+            result = item.get("result", {})
+
+            label = TOOL_LABELS.get(
+                tool_name,
+                tool_name
+            )
+
+            st.markdown(f"### {index}. {label}")
+
+            # ----------------------------------
+            # Résultats documentaires
+            # ----------------------------------
+
+            if tool_name == "document_retrieval":
+
+                for document in result.get("results", []):
+
+                    st.write(
+                        "**Source :**",
+                        document.get("source", "Non précisée")
+                    )
+
+                    st.write(
+                        "**Page :**",
+                        document.get("page", "Non précisée")
+                    )
+
+                    st.write(
+                        document.get("content", "")
+                    )
+
+                    st.divider()
+
+            # ----------------------------------
+            # Résultats SQL
+            # ----------------------------------
+
+            elif tool_name == "sql_retrieval":
+
+                st.write("**Requête SQL générée :**")
+
+                st.code(
+                    result.get("sql_query", ""),
+                    language="sql"
+                )
+
+                rows = result.get("results", [])
+
+                if rows:
+                    st.dataframe(
+                        rows,
+                        use_container_width=True
+                    )
+                else:
+                    st.info("Aucun résultat SQL.")
+
+            # ----------------------------------
+            # Résultats Web
+            # ----------------------------------
+
+            elif tool_name == "web_search":
+
+                for web_result in result.get("results", []):
+
+                    st.markdown(
+                        f"**{web_result.get('title', 'Sans titre')}**"
+                    )
+
+                    st.write(
+                        web_result.get("content", "")
+                    )
+
+                    url = web_result.get("url", "")
+
+                    if url:
+                        st.markdown(f"[Consulter la source]({url})")
+
+                    st.divider()
+
+            else:
+
+                st.json(result)
 
 
 # ==========================================
@@ -61,7 +143,26 @@ if "messages" not in st.session_state:
 for message in st.session_state.messages:
 
     with st.chat_message(message["role"]):
+
         st.markdown(message["content"])
+
+        if message["role"] == "assistant":
+
+            tools_used = message.get("tools_used", [])
+
+            if tools_used:
+
+                st.markdown("**Outils utilisés :**")
+
+                for tool in tools_used:
+
+                    st.write(
+                        TOOL_LABELS.get(tool, tool)
+                    )
+
+            display_tool_results(
+                message.get("tool_results", [])
+            )
 
 
 # ==========================================
@@ -74,7 +175,7 @@ question = st.chat_input(
 
 
 # ==========================================
-# 6. Traitement de la question
+# 6. Traitement avec le Single Agent
 # ==========================================
 
 if question:
@@ -92,141 +193,100 @@ if question:
         try:
 
             with st.spinner(
-                "Recherche des informations et génération de la réponse..."
+                "🤖 L'agent analyse votre question et sélectionne les outils..."
             ):
 
-                model, collection, client = load_resources()
+                response = ask_agent(question)
 
-                results = search_documents(
-                    question,
-                    model,
-                    collection
-                )
+            answer = response.get(
+                "answer",
+                "Aucune réponse n'a été générée."
+            )
 
-                documents = results["documents"][0]
-                metadatas = results["metadatas"][0]
+            tools_used = response.get(
+                "tools_used",
+                []
+            )
 
-                if not documents:
+            tool_results = response.get(
+                "tool_results",
+                []
+            )
 
-                    answer = (
-                        "Je n'ai trouvé aucun passage pertinent "
-                        "dans le corpus documentaire."
-                    )
-
-                else:
-
-                    context = build_context(results)
-
-                    answer = generate_answer(
-                        client,
-                        question,
-                        context
-                    )
-
+            # Afficher la réponse
             st.markdown(answer)
 
+            # Afficher les outils utilisés
+            if tools_used:
+
+                st.markdown("**🛠️ Outils utilisés :**")
+
+                for tool in tools_used:
+
+                    st.write(
+                        TOOL_LABELS.get(tool, tool)
+                    )
+
+            # Afficher les détails des recherches
+            display_tool_results(tool_results)
+
+            # Sauvegarder la réponse
             st.session_state.messages.append({
                 "role": "assistant",
-                "content": answer
+                "content": answer,
+                "tools_used": tools_used,
+                "tool_results": tool_results
             })
-
-            # ==================================
-            # 7. Sources documentaires
-            # ==================================
-
-            if documents:
-
-                with st.expander("📚 Sources documentaires"):
-
-                    displayed_sources = set()
-
-                    for metadata in metadatas:
-
-                        source = metadata["source"]
-                        page = metadata["page"]
-
-                        source_key = (source, page)
-
-                        if source_key not in displayed_sources:
-
-                            st.write(
-                                f"- **{source}** — Page {page}"
-                            )
-
-                            displayed_sources.add(source_key)
-
-                # ==================================
-                # 8. Diagnostic des chunks
-                # ==================================
-
-                with st.expander(
-                    "🔎 Diagnostic : passages récupérés"
-                ):
-
-                    distances = results["distances"][0]
-
-                    for index, (document, metadata) in enumerate(
-                        zip(documents, metadatas),
-                        start=1
-                    ):
-
-                        st.markdown(f"### Chunk {index}")
-
-                        st.write(
-                            "**Source :**",
-                            metadata["source"]
-                        )
-
-                        st.write(
-                            "**Page :**",
-                            metadata["page"]
-                        )
-
-                        st.write(
-                            "**Distance :**",
-                            round(distances[index - 1], 4)
-                        )
-
-                        st.write(document)
-
-                        st.divider()
 
         except Exception as error:
 
-            st.error(
+            error_message = (
                 f"Une erreur technique est survenue : {error}"
             )
 
+            st.error(error_message)
+
 
 # ==========================================
-# 9. Barre latérale
+# 7. Barre latérale
 # ==========================================
 
 with st.sidebar:
 
-    st.header("À propos")
+    st.header("🌍 Tourism AI Agent")
 
     st.write(
-        "Tourism Assistant RAG est un assistant "
-        "basé sur une architecture Retrieval-Augmented Generation."
+        "Assistant intelligent basé sur une architecture "
+        "Single Agent avec trois outils spécialisés."
     )
 
-    st.write("**Domaine :** Tourisme en Tunisie")
+    st.divider()
 
-    st.write("**Recherche :** ChromaDB + Sentence Transformers")
+    st.subheader("Outils disponibles")
 
-    st.write("**Génération :** Groq API")
+    st.write("🗄️ SQL Retrieval")
+
+    st.write("📚 Document Retrieval")
+
+    st.write("🌐 Web Search")
 
     st.divider()
 
     exchanges = sum(
-        1 for message in st.session_state.messages
+        1
+        for message in st.session_state.messages
         if message["role"] == "user"
     )
 
-    st.write(f"**Nombre d'échanges :** {exchanges}")
+    st.metric(
+        "Nombre de questions",
+        exchanges
+    )
 
-    if st.button("Effacer l'historique", use_container_width=True):
+    if st.button(
+        "🗑️ Effacer l'historique",
+        use_container_width=True
+    ):
 
         st.session_state.messages = []
 
