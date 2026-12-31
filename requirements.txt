@@ -6,3 +6,4 @@ chromadb #Base vectorielle
 groq #	Génération des réponses IA
 python-dotenv #Protection de la clé API
 streamlit #	Interface utilisateur
+tavily-python==0.8.5
